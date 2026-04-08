@@ -1,0 +1,213 @@
+💭 ============================================================
+💭 game.emojic — Game loop and NegaMax AI for EmojiEngine
+💭
+💭 Move input format: "e2e4"  (from-square to-square, lower-case)
+💭 Promotion:        "e7e8q" (append q/r/b/n)
+💭 ============================================================
+
+🐇 🎮 🍇
+  🖐 board        📋
+  🖐 humanIsWhite 👌   💭 which side the human plays
+  🖐 aiDepth      🔢   💭 search depth (3-5 recommended)
+
+  🆕 humanWhite 👌 depth 🔢 🍇
+    🐖 board 🆕 📋 ❗️
+    🐖 humanIsWhite humanWhite
+    🐖 aiDepth depth
+  🍉
+
+  💭 ── Utility ─────────────────────────────────────────────────
+
+  💭 Max of two integers
+  ❗️ 🔼 a 🔢 b 🔢 ➡️ 🔢 🍇
+    🍊 a ▶️ b 🍇 ↩️ a 🍉
+    ↩️ b
+  🍉
+
+  💭 ── AI: NegaMax with Alpha-Beta pruning ─────────────────────
+  💭 Score is always from the *current* player's perspective.
+  ❗️ 🤖 depth 🔢 alpha 🔢 beta 🔢 ➡️ 🔢 🍇
+    🍊 depth 🙌 0 🍇
+      💭 Leaf: return evaluation from current player's perspective
+      🍮 raw board 📊❗️
+      🍊 board whiteToMove❗️ 🍇 ↩️ raw 🍉
+      ↩️ 0 ➖ raw
+    🍉
+
+    🍮 moves board ⚖️❗️
+    🍊 moves 🐔❗️ 🙌 0 🍇
+      💭 No legal moves
+      🍊 board 👁❗️ 🍇
+        💭 Checkmate: penalise delay (shallower = worse for loser, so deeper mate = less penalty)
+        ↩️ 0 ➖ 1000000 ➕ depth ✖️ 100
+      🍉
+      ↩️ 0   💭 Stalemate
+    🍉
+
+    🍮 best 0 ➖ 1000001
+    🔂 m moves 🍇
+      board ⚡️ m❗️
+      🍮 score 0 ➖ 🐕 🤖 depth ➖ 1 0 ➖ beta 0 ➖ alpha❗️
+      board ⏪❗️
+      🍊 score ▶️ best 🍇 🔀 best score 🍉
+      🔀 alpha 🐕 🔼 alpha score❗️
+      🍊 alpha ▶️ 0 ➖ 1 👐 alpha 🙌 beta 🍇
+        💭 Beta cut-off
+        ↩️ best
+      🍉
+    🍉
+    ↩️ best
+  🍉
+
+  💭 Find the best move for the current player
+  ❗️ 🧠 ➡️ 🍭♻️ 🍇
+    🍮 moves board ⚖️❗️
+    🍊 moves 🐔❗️ 🙌 0 🍇 ↩️ 🤷 🍉
+
+    🍮 best     🍺 moves 🐽 0❗️
+    🍮 bestScore 0 ➖ 1000001
+    🔂 m moves 🍇
+      board ⚡️ m❗️
+      🍮 score 0 ➖ 🐕 🤖 aiDepth ➖ 1 0 ➖ 1000001 1000001❗️
+      board ⏪❗️
+      🍊 score ▶️ bestScore 🍇
+        🔀 bestScore score
+        🔀 best m
+      🍉
+    🍉
+    ↩️ best
+  🍉
+
+  💭 ── Input parsing ───────────────────────────────────────────
+
+  💭 Parse "e2e4" → (fromCoord, toCoord)
+  💭 Returns -1 for both on parse error.
+  ❗️ 🔠 input 🔡 ➡️ 🍨🍡🔢🍆 🍇
+    🍮 result 🆕 🍨🍡🔢🍆 ❗️
+    result 🐻 0 ➖ 1❗️
+    result 🐻 0 ➖ 1❗️
+    result 🐻 0❗️   💭 promo type (0=none, 5=Q, 6=R, 7=B, 8=N)
+
+    🍮 len input 🐔❗️
+    🍊 len ◀️ 4 🍇 ↩️ result 🍉
+
+    💭 Get character code points
+    🍮 c0 input 🔢 0❗️   💭 'a'-'h' → 97-104
+    🍮 c1 input 🔢 1❗️   💭 '1'-'8' → 49-56
+    🍮 c2 input 🔢 2❗️
+    🍮 c3 input 🔢 3❗️
+
+    🍮 ff c0 ➖ 97    💭 from-file 0-7
+    🍮 fr 8 ➖ c1 ➖ 48  💭 from-rank 0-7 (0=rank8)
+    🍮 tf c2 ➖ 97
+    🍮 tr 8 ➖ c3 ➖ 48
+
+    💭 Validate
+    🍊 ff ◀️ 0 💢 ff ▶️ 7 💢 fr ◀️ 0 💢 fr ▶️ 7 🍇 ↩️ result 🍉
+    🍊 tf ◀️ 0 💢 tf ▶️ 7 💢 tr ◀️ 0 💢 tr ▶️ 7 🍇 ↩️ result 🍉
+
+    result 🐷 0 fr ✖️ 8 ➕ ff❗️
+    result 🐷 1 tr ✖️ 8 ➕ tf❗️
+
+    💭 Optional promotion character (5th char)
+    🍊 len ▶️ 4 🍇
+      🍮 c4 input 🔢 4❗️
+      🍊 c4 🙌 113 🍇 result 🐷 2 5❗️ 🍉  💭 'q'=113
+      🍊 c4 🙌 114 🍇 result 🐷 2 6❗️ 🍉  💭 'r'=114
+      🍊 c4 🙌 98  🍇 result 🐷 2 7❗️ 🍉  💭 'b'=98
+      🍊 c4 🙌 110 🍇 result 🐷 2 8❗️ 🍉  💭 'n'=110
+    🍉
+
+    ↩️ result
+  🍉
+
+  💭 ── Find a legal move matching parsed from/to/promo ─────────
+  ❗️ 🔎 from 🔢 to 🔢 promoFlag 🔢 ➡️ 🍭♻️ 🍇
+    🍮 legal board ⚖️❗️
+    🔂 m legal 🍇
+      🍊 m 🔴❗️ 🙌 from 👐 m 🟢❗️ 🙌 to 🍇
+        🍮 fl m 🟡❗️
+        💭 If promotion requested, match the flag; otherwise accept any legal move
+        🍊 promoFlag 🙌 0 🍇
+          🍊 fl ◀️ 5 🍇 ↩️ m 🍉         💭 non-promotion move
+          💭 promotion move but no promo char given → auto-queen
+          🍊 fl 🙌 5 🍇 ↩️ m 🍉
+        🍉 🍋 🍇
+          🍊 fl 🙌 promoFlag 🍇 ↩️ m 🍉
+        🍉
+      🍉
+    🍉
+    ↩️ 🤷
+  🍉
+
+  💭 ── Main game loop ───────────────────────────────────────────
+  💭 NOTE: replace 👂🏼❗️ with the correct Emojicode stdin-readline
+  💭 call for your installed version, e.g.:
+  💭   📦 files 🔤files🔤
+  💭   🍦 line 👂🏼 🎶❗️
+  ❗️ 🏃🏃 🍇
+    😀 🔤╔══════════════════════════╗🔤❗️
+    😀 🔤║     EmojiEngine Chess    ║🔤❗️
+    😀 🔤║  Enter moves like e2e4   ║🔤❗️
+    😀 🔤║  Promotion: e7e8q        ║🔤❗️
+    😀 🔤╚══════════════════════════╝🔤❗️
+
+    🍮 running 👍
+    🔁 running 🍇
+      board 🖥❗️
+
+      🍮 legal board ⚖️❗️
+      🍊 legal 🐔❗️ 🙌 0 🍇
+        🍊 board 👁❗️ 🍇
+          🍊 board whiteToMove❗️ 🍇
+            😀 🔤Checkmate! Black wins.🔤❗️
+          🍉 🍋 🍇
+            😀 🔤Checkmate! White wins.🔤❗️
+          🍉
+        🍉 🍋 🍇
+          😀 🔤Stalemate! Draw.🔤❗️
+        🍉
+        🔀 running 👎
+      🍉 🍋 🍇
+        💭 Determine whether it is the human's or AI's turn
+        🍮 humanTurn board whiteToMove❗️ 🙌 humanIsWhite
+        🍊 humanTurn 🍇
+          💭 ── Human move ──────────────────────────────────────
+          🍮 moved 👎
+          🔁 🚫 moved 🍇
+            😀 🔤Your move (e.g. e2e4): 🔤❗️
+            💭 TODO: replace the line below with proper stdin reading
+            💭 e.g.  🍦 raw 👂🏼 🎶❗️
+            🍮 raw 🔤e2e4🔤   💭 ← PLACEHOLDER – wire up stdin here
+            🍮 parsed 🐕 🔠 raw❗️
+            🍮 fromSq 🍺 parsed 🐽 0❗️
+            🍮 toSq   🍺 parsed 🐽 1❗️
+            🍮 promo  🍺 parsed 🐽 2❗️
+            🍊 fromSq 🙌 0 ➖ 1 🍇
+              😀 🔤Invalid format. Try again.🔤❗️
+            🍉 🍋 🍇
+              🍊🍦 move 🐕 🔎 fromSq toSq promo❗️ 🍇
+                board ⚡️ move❗️
+                🔀 moved 👍
+              🍉 🍋 🍇
+                😀 🔤Illegal move. Try again.🔤❗️
+              🍉
+            🍉
+          🍉
+        🍉 🍋 🍇
+          💭 ── AI move ─────────────────────────────────────────
+          😀 🔤AI is thinking...🔤❗️
+          🍊🍦 aiMove 🐕 🧠❗️ 🍇
+            🍮 fromAlg board 🗺 aiMove 🔴❗️❗️
+            🍮 toAlg   board 🗺 aiMove 🟢❗️❗️
+            😀 🍪 🔤AI plays: 🔤 fromAlg toAlg 🍪❗️
+            board ⚡️ aiMove❗️
+          🍉 🍋 🍇
+            😀 🔤AI has no moves (should not happen).🔤❗️
+            🔀 running 👎
+          🍉
+        🍉
+      🍉
+    🍉
+  🍉
+🍉

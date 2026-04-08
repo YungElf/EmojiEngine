@@ -1,0 +1,27 @@
+💭 ============================================================
+💭 utils.emojic — Coordinate system reference
+💭
+💭 Board index layout (0-63):
+💭
+💭   rank 8  →  0  1  2  3  4  5  6  7   (a8=0 … h8=7)
+💭   rank 7  →  8  9 10 11 12 13 14 15
+💭   rank 6  → 16 17 18 19 20 21 22 23
+💭   rank 5  → 24 25 26 27 28 29 30 31
+💭   rank 4  → 32 33 34 35 36 37 38 39
+💭   rank 3  → 40 41 42 43 44 45 46 47
+💭   rank 2  → 48 49 50 51 52 53 54 55   (a2=48 … h2=55)
+💭   rank 1  → 56 57 58 59 60 61 62 63   (a1=56 … h1=63)
+💭
+💭 Key squares:
+💭   e1 (white king start) = 60
+💭   e8 (black king start) = 4
+💭   a1 (white a-rook)     = 56
+💭   h1 (white h-rook)     = 63
+💭   a8 (black a-rook)     = 0
+💭   h8 (black h-rook)     = 7
+💭
+💭 Coordinate helpers are instance methods on 📋 (Board):
+💭   🏠 i  →  rank index  (0=top/rank8  …  7=bottom/rank1)
+💭   📁 i  →  file index  (0=a-file     …  7=h-file)
+💭   🗺 i  →  algebraic string, e.g. 60 → "e1"
+💭 ============================================================

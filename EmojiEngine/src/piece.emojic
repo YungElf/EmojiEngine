@@ -1,0 +1,23 @@
+💭 ============================================================
+💭 piece.emojic — Piece type constants (reference / documentation)
+💭
+💭 All move-generation logic lives in board.emojic.
+💭 This file documents the integer encoding used throughout.
+💭
+💭 White pieces (positive):
+💭   1 = Pawn    2 = Knight  3 = Bishop
+💭   4 = Rook    5 = Queen   6 = King
+💭
+💭 Black pieces (white + 8):
+💭   9 = Pawn   10 = Knight 11 = Bishop
+💭  12 = Rook   13 = Queen  14 = King
+💭
+💭   0 = empty square
+💭
+💭 Piece type (colour-independent): p mod 8 for p in 1..6 and 9..14
+💭 Is white: 0 < p < 8
+💭 Is black: p > 8
+💭
+💭 Piece values (centipawns):
+💭   Pawn=100  Knight=300  Bishop=330  Rook=500  Queen=900  King=20000
+💭 ============================================================

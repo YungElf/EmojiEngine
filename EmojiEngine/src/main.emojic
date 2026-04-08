@@ -1,0 +1,19 @@
+💭 ============================================================
+💭 main.emojic — Entry point for EmojiEngine
+💭
+💭 Usage:
+💭   emojicodec src/main.emojic
+💭   ./main
+💭
+💭 Before running, wire up stdin in game.emojic:
+💭   Replace the placeholder 🔤e2e4🔤 with real input reading,
+💭   e.g. 🍦 raw 👂🏼 🎶❗️  (adjust to your Emojicode version)
+💭 ============================================================
+
+🏁 🍇
+  💭 true  = human plays White (AI plays Black)
+  💭 false = human plays Black (AI plays White)
+  💭 Depth 4 gives a solid club-level opponent; use 3 for speed
+  🍮 game 🆕 🎮 👍 4❗️
+  game 🏃🏃❗️
+🍉

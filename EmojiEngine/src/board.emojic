@@ -1,0 +1,766 @@
+💭 ============================================================
+💭 board.emojic — Move and Board classes for EmojiEngine
+💭
+💭 Piece encoding (integers):
+💭   0 = empty
+💭   1=white Pawn  2=white Knight  3=white Bishop
+💭   4=white Rook  5=white Queen   6=white King
+💭   9=black Pawn 10=black Knight 11=black Bishop
+💭  12=black Rook 13=black Queen  14=black King
+💭
+💭 Coordinate system (0-63):
+💭   rank 8 (black back rank) → indices 0-7
+💭   rank 7                   → indices 8-15
+💭   ...
+💭   rank 1 (white back rank) → indices 56-63
+💭   file: a=0 b=1 c=2 d=3 e=4 f=5 g=6 h=7
+💭
+💭 Move flags:
+💭   0=normal  1=pawnDouble  2=enPassant
+💭   3=castleKS  4=castleQS
+💭   5=promoQ  6=promoR  7=promoB  8=promoN
+💭 ============================================================
+
+💭 ── Move ────────────────────────────────────────────────────
+🐇 ♻️ 🍇
+  🖐 from      🔢
+  🖐 to        🔢
+  🖐 flag      🔢
+  🖐 captured  🔢   💭 piece code at target before move (0 if none)
+  🖐 moved     🔢   💭 piece code that was moved (needed for promo undo)
+  🖐 prevEP    🔢   💭 previous en-passant target (-1 if none)
+  🖐 prevWK    👌   💭 previous white kingside castling right
+  🖐 prevWQ    👌   💭 previous white queenside castling right
+  🖐 prevBK    👌   💭 previous black kingside castling right
+  🖐 prevBQ    👌   💭 previous black queenside castling right
+
+  🆕 f 🔢 t 🔢 fl 🔢 cap 🔢 mv 🔢
+     pep 🔢 pwk 👌 pwq 👌 pbk 👌 pbq 👌 🍇
+    🐖 from f
+    🐖 to t
+    🐖 flag fl
+    🐖 captured cap
+    🐖 moved mv
+    🐖 prevEP pep
+    🐖 prevWK pwk
+    🐖 prevWQ pwq
+    🐖 prevBK pbk
+    🐖 prevBQ pbq
+  🍉
+
+  ❗️ 🔴 ➡️ 🔢 🍇 ↩️ from 🍉
+  ❗️ 🟢 ➡️ 🔢 🍇 ↩️ to 🍉
+  ❗️ 🟡 ➡️ 🔢 🍇 ↩️ flag 🍉
+  ❗️ 🟠 ➡️ 🔢 🍇 ↩️ captured 🍉
+  ❗️ 🔵 ➡️ 🔢 🍇 ↩️ moved 🍉
+  ❗️ 🟣 ➡️ 🔢 🍇 ↩️ prevEP 🍉
+  ❗️ 🤍 ➡️ 👌 🍇 ↩️ prevWK 🍉
+  ❗️ 🖤 ➡️ 👌 🍇 ↩️ prevWQ 🍉
+  ❗️ 🤎 ➡️ 👌 🍇 ↩️ prevBK 🍉
+  ❗️ 💛 ➡️ 👌 🍇 ↩️ prevBQ 🍉
+🍉
+
+💭 ── Board ───────────────────────────────────────────────────
+🐇 📋 🍇
+  🖐 sq           🍨🍡🔢🍆   💭 64 squares
+  🖐 whiteToMove  👌
+  🖐 epTarget     🔢         💭 en-passant target square, -1 if none
+  🖐 wCK          👌         💭 white can castle kingside
+  🖐 wCQ          👌         💭 white can castle queenside
+  🖐 bCK          👌         💭 black can castle kingside
+  🖐 bCQ          👌         💭 black can castle queenside
+  🖐 history      🍨🍡♻️🍆   💭 move stack for undo
+
+  🆕 🍇
+    🍮 s 🆕 🍨🍡🔢🍆 ❗️
+    🍮 i 0
+    🔁 i ◀️ 64 🍇
+      s 🐻 0❗️
+      🔀 i i ➕ 1
+    🍉
+    🐖 sq s
+    🐖 whiteToMove 👍
+    🐖 epTarget 0 ➖ 1
+    🐖 wCK 👍
+    🐖 wCQ 👍
+    🐖 bCK 👍
+    🐖 bCQ 👍
+    🐖 history 🆕 🍨🍡♻️🍆 ❗️
+    🐕 🏗❗️
+  🍉
+
+  💭 ── Setup ──────────────────────────────────────────────────
+  ❗️ 🏗 🍇
+    💭 Black back rank (rank 8, indices 0-7)
+    🐕 ✏️ 0 12❗️  💭 a8 rook
+    🐕 ✏️ 1 10❗️  💭 b8 knight
+    🐕 ✏️ 2 11❗️  💭 c8 bishop
+    🐕 ✏️ 3 13❗️  💭 d8 queen
+    🐕 ✏️ 4 14❗️  💭 e8 king
+    🐕 ✏️ 5 11❗️  💭 f8 bishop
+    🐕 ✏️ 6 10❗️  💭 g8 knight
+    🐕 ✏️ 7 12❗️  💭 h8 rook
+    💭 Black pawns (rank 7, indices 8-15)
+    🍮 i 8
+    🔁 i ◀️ 16 🍇
+      🐕 ✏️ i 9❗️
+      🔀 i i ➕ 1
+    🍉
+    💭 White pawns (rank 2, indices 48-55)
+    🍮 j 48
+    🔁 j ◀️ 56 🍇
+      🐕 ✏️ j 1❗️
+      🔀 j j ➕ 1
+    🍉
+    💭 White back rank (rank 1, indices 56-63)
+    🐕 ✏️ 56 4❗️  💭 a1 rook
+    🐕 ✏️ 57 2❗️  💭 b1 knight
+    🐕 ✏️ 58 3❗️  💭 c1 bishop
+    🐕 ✏️ 59 5❗️  💭 d1 queen
+    🐕 ✏️ 60 6❗️  💭 e1 king
+    🐕 ✏️ 61 3❗️  💭 f1 bishop
+    🐕 ✏️ 62 2❗️  💭 g1 knight
+    🐕 ✏️ 63 4❗️  💭 h1 rook
+  🍉
+
+  💭 ── Primitive helpers ───────────────────────────────────────
+  ❗️ 📖 i 🔢 ➡️ 🔢 🍇
+    🍊 i ◀️ 0 💢 i ▶️ 63 🍇 ↩️ 0 🍉
+    ↩️ 🍺 sq 🐽 i❗️
+  🍉
+
+  ❗️ ✏️ i 🔢 v 🔢 🍇
+    sq 🐷 i v❗️
+  🍉
+
+  💭 Rank index (0=rank8 top, 7=rank1 bottom)
+  ❗️ 🏠 i 🔢 ➡️ 🔢 🍇
+    ↩️ i ➗ 8
+  🍉
+
+  💭 File index (0=a … 7=h)
+  ❗️ 📁 i 🔢 ➡️ 🔢 🍇
+    🍮 r i ➗ 8
+    ↩️ i ➖ r ✖️ 8
+  🍉
+
+  💭 Piece type regardless of colour (1-6, 0 for empty)
+  ❗️ 🔬 p 🔢 ➡️ 🔢 🍇
+    🍊 p ◀️ 8 🍇 ↩️ p 🍉
+    ↩️ p ➖ 8
+  🍉
+
+  ❗️ ⬜ p 🔢 ➡️ 👌 🍇 ↩️ p ▶️ 0 👐 p ◀️ 8 🍉
+  ❗️ ⬛ p 🔢 ➡️ 👌 🍇 ↩️ p ▶️ 8 🍉
+
+  💭 Absolute value
+  ❗️ 🔲 x 🔢 ➡️ 🔢 🍇
+    🍊 x ◀️ 0 🍇 ↩️ 0 ➖ x 🍉
+    ↩️ x
+  🍉
+
+  💭 Can current player land on dest? (empty or enemy)
+  ❗️ 🎯 dest 🔢 ➡️ 👌 🍇
+    🍮 t 🐕 📖 dest❗️
+    🍊 t 🙌 0 🍇 ↩️ 👍 🍉
+    🍊 whiteToMove 🍇 ↩️ 🐕 ⬛ t❗️ 🍉
+    ↩️ 🐕 ⬜ t❗️
+  🍉
+
+  💭 Convert coord to algebraic string (e.g. 60 → "e1")
+  ❗️ 🗺 c 🔢 ➡️ 🔡 🍇
+    🍮 f 🐕 📁 c❗️
+    🍮 r 🐕 🏠 c❗️
+    🍮 files 🆕 🍨🍡🔡🍆 ❗️
+    files 🐻 🔤a🔤❗️ files 🐻 🔤b🔤❗️ files 🐻 🔤c🔤❗️ files 🐻 🔤d🔤❗️
+    files 🐻 🔤e🔤❗️ files 🐻 🔤f🔤❗️ files 🐻 🔤g🔤❗️ files 🐻 🔤h🔤❗️
+    🍮 ranks 🆕 🍨🍡🔡🍆 ❗️
+    ranks 🐻 🔤8🔤❗️ ranks 🐻 🔤7🔤❗️ ranks 🐻 🔤6🔤❗️ ranks 🐻 🔤5🔤❗️
+    ranks 🐻 🔤4🔤❗️ ranks 🐻 🔤3🔤❗️ ranks 🐻 🔤2🔤❗️ ranks 🐻 🔤1🔤❗️
+    ↩️ 🍪 🍺 files 🐽 f❗️ 🍺 ranks 🐽 r❗️ 🍪
+  🍉
+
+  💭 ── Display ─────────────────────────────────────────────────
+  ❗️ 🖥 🍇
+    😀 🔤  a b c d e f g h🔤❗️
+    🍮 r 0
+    🔁 r ◀️ 8 🍇
+      🍮 rn 8 ➖ r
+      🍮 line 🍪 rn 🔡 10❗️ 🔤 🔤 🍪
+      🍮 f 0
+      🔁 f ◀️ 8 🍇
+        🍮 p 🐕 📖 r ✖️ 8 ➕ f❗️
+        🍮 sym 🔤.🔤
+        🍊 p 🙌 1  🍇 🔀 sym 🔤P🔤 🍉
+        🍊 p 🙌 2  🍇 🔀 sym 🔤N🔤 🍉
+        🍊 p 🙌 3  🍇 🔀 sym 🔤B🔤 🍉
+        🍊 p 🙌 4  🍇 🔀 sym 🔤R🔤 🍉
+        🍊 p 🙌 5  🍇 🔀 sym 🔤Q🔤 🍉
+        🍊 p 🙌 6  🍇 🔀 sym 🔤K🔤 🍉
+        🍊 p 🙌 9  🍇 🔀 sym 🔤p🔤 🍉
+        🍊 p 🙌 10 🍇 🔀 sym 🔤n🔤 🍉
+        🍊 p 🙌 11 🍇 🔀 sym 🔤b🔤 🍉
+        🍊 p 🙌 12 🍇 🔀 sym 🔤r🔤 🍉
+        🍊 p 🙌 13 🍇 🔀 sym 🔤q🔤 🍉
+        🍊 p 🙌 14 🍇 🔀 sym 🔤k🔤 🍉
+        🔀 line 🍪 line sym 🔤 🔤 🍪
+        🔀 f f ➕ 1
+      🍉
+      😀 line❗️
+      🔀 r r ➕ 1
+    🍉
+    😀 🔤  a b c d e f g h🔤❗️
+    🍊 whiteToMove 🍇
+      😀 🔤White to move🔤❗️
+    🍉 🍋 🍇
+      😀 🔤Black to move🔤❗️
+    🍉
+  🍉
+
+  💭 ── Move generation helpers ─────────────────────────────────
+
+  💭 Slide along a ray; returns false to stop
+  ❗️ 🌊 from 🔢 off 🔢 moves 🍨🍡♻️🍆 🍇
+    🍮 cur from
+    🍮 going 👍
+    🔁 going 🍇
+      🍮 nxt cur ➕ off
+      💭 Out of bounds
+      🍊 nxt ◀️ 0 💢 nxt ▶️ 63 🍇
+        🔀 going 👎
+      🍉 🍋 🍇
+        💭 Wrap guard: file jump > 1 means we crossed the board edge
+        🍮 fd 🐕 🔲 🐕 📁 cur❗️ ➖ 🐕 📁 nxt❗️❗️
+        🍊 fd ▶️ 1 🍇
+          🔀 going 👎
+        🍉 🍋 🍇
+          🍮 tgt 🐕 📖 nxt❗️
+          🍊 tgt 🙌 0 🍇
+            💭 Empty – continue sliding
+            moves 🐻 🆕 ♻️ from nxt 0 0 🐕 📖 from❗️ epTarget wCK wCQ bCK bCQ❗️❗️
+            🔀 cur nxt
+          🍉 🍋 🐕 🎯 nxt❗️ 🍇
+            💭 Capture – stop after
+            moves 🐻 🆕 ♻️ from nxt 0 tgt 🐕 📖 from❗️ epTarget wCK wCQ bCK bCQ❗️❗️
+            🔀 going 👎
+          🍉 🍋 🍇
+            💭 Friendly – blocked
+            🔀 going 👎
+          🍉
+        🍉
+      🍉
+    🍉
+  🍉
+
+  💭 Try a single-step offset; add move if legal destination
+  ❗️ 🦶 from 🔢 off 🔢 moves 🍨🍡♻️🍆 🍇
+    🍮 dest from ➕ off
+    🍊 dest ◀️ 0 💢 dest ▶️ 63 🍇 ↩️ 🍉
+    🍮 fd 🐕 🔲 🐕 📁 from❗️ ➖ 🐕 📁 dest❗️❗️
+    🍊 fd ▶️ 1 🍇 ↩️ 🍉
+    🍊 🐕 🎯 dest❗️ 🍇
+      moves 🐻 🆕 ♻️ from dest 0 🐕 📖 dest❗️ 🐕 📖 from❗️ epTarget wCK wCQ bCK bCQ❗️❗️
+    🍉
+  🍉
+
+  💭 Add all four promotion moves for a pawn capture/push to dest
+  ❗️ 🌸 from 🔢 dest 🔢 cap 🔢 piece 🔢 moves 🍨🍡♻️🍆 🍇
+    moves 🐻 🆕 ♻️ from dest 5 cap piece epTarget wCK wCQ bCK bCQ❗️❗️ 💭 =Q
+    moves 🐻 🆕 ♻️ from dest 6 cap piece epTarget wCK wCQ bCK bCQ❗️❗️ 💭 =R
+    moves 🐻 🆕 ♻️ from dest 7 cap piece epTarget wCK wCQ bCK bCQ❗️❗️ 💭 =B
+    moves 🐻 🆕 ♻️ from dest 8 cap piece epTarget wCK wCQ bCK bCQ❗️❗️ 💭 =N
+  🍉
+
+  💭 ── Per-piece move generators ──────────────────────────────
+
+  ❗️ 🐾 from 🔢 moves 🍨🍡♻️🍆 🍇
+    🍮 piece  🐕 📖 from❗️
+    🍮 isW    🐕 ⬜ piece❗️
+    🍮 rank   🐕 🏠 from❗️
+    🍮 file   🐕 📁 from❗️
+    🍮 dir    0 ➖ 8   💭 white moves toward rank 8 (lower indices)
+    🍮 start  6        💭 white pawn starting rank-index
+    🍮 prom   0        💭 white promotes at rank-index 0
+    🍊 🚫 isW 🍇
+      🔀 dir  8
+      🔀 start 1
+      🔀 prom  7
+    🍉
+
+    💭 One step forward
+    🍮 one from ➕ dir
+    🍊 one ▶️ 0 ➖ 1 👐 one ◀️ 64 🍇
+      🍊 🐕 📖 one❗️ 🙌 0 🍇
+        🍊 🐕 🏠 one❗️ 🙌 prom 🍇
+          🐕 🌸 from one 0 piece moves❗️
+        🍉 🍋 🍇
+          moves 🐻 🆕 ♻️ from one 0 0 piece epTarget wCK wCQ bCK bCQ❗️❗️
+          💭 Double push from starting rank
+          🍊 rank 🙌 start 🍇
+            🍮 two one ➕ dir
+            🍊 🐕 📖 two❗️ 🙌 0 🍇
+              moves 🐻 🆕 ♻️ from two 1 0 piece epTarget wCK wCQ bCK bCQ❗️❗️
+            🍉
+          🍉
+        🍉
+      🍉
+    🍉
+
+    💭 Diagonal captures (left and right)
+    🍮 sides 🆕 🍨🍡🔢🍆 ❗️
+    🍊 file ▶️ 0 🍇 sides 🐻 dir ➖ 1❗️ 🍉
+    🍊 file ◀️ 7 🍇 sides 🐻 dir ➕ 1❗️ 🍉
+    🔂 off sides 🍇
+      🍮 cap from ➕ off
+      🍊 cap ▶️ 0 ➖ 1 👐 cap ◀️ 64 🍇
+        🍮 tgt 🐕 📖 cap❗️
+        💭 Regular capture
+        🍊 tgt ❎ 0 🍇
+          🍊 isW 👐 🐕 ⬛ tgt❗️ 💢 🚫 isW 👐 🐕 ⬜ tgt❗️ 🍇
+            🍊 🐕 🏠 cap❗️ 🙌 prom 🍇
+              🐕 🌸 from cap tgt piece moves❗️
+            🍉 🍋 🍇
+              moves 🐻 🆕 ♻️ from cap 0 tgt piece epTarget wCK wCQ bCK bCQ❗️❗️
+            🍉
+          🍉
+        🍉
+        💭 En passant
+        🍊 cap 🙌 epTarget 👐 epTarget ❎ 0 ➖ 1 🍇
+          💭 Captured pawn sits one step opposite to direction of travel
+          🍮 epPawn 🐕 📖 cap ➖ dir❗️
+          moves 🐻 🆕 ♻️ from cap 2 epPawn piece epTarget wCK wCQ bCK bCQ❗️❗️
+        🍉
+      🍉
+    🍉
+  🍉
+
+  ❗️ 🐎 from 🔢 moves 🍨🍡♻️🍆 🍇
+    🍮 fromFile 🐕 📁 from❗️
+    💭 Knight offsets
+    🍮 offs 🆕 🍨🍡🔢🍆 ❗️
+    offs 🐻  17❗️ offs 🐻  15❗️ offs 🐻  10❗️ offs 🐻   6❗️
+    offs 🐻 0 ➖ 6❗️ offs 🐻 0 ➖ 10❗️ offs 🐻 0 ➖ 15❗️ offs 🐻 0 ➖ 17❗️
+    🔂 off offs 🍇
+      🍮 dest from ➕ off
+      🍊 dest ▶️ 0 ➖ 1 👐 dest ◀️ 64 🍇
+        🍮 fd 🐕 🔲 fromFile ➖ 🐕 📁 dest❗️❗️
+        🍊 fd 🙌 1 💢 fd 🙌 2 🍇
+          🍊 🐕 🎯 dest❗️ 🍇
+            moves 🐻 🆕 ♻️ from dest 0 🐕 📖 dest❗️ 🐕 📖 from❗️ epTarget wCK wCQ bCK bCQ❗️❗️
+          🍉
+        🍉
+      🍉
+    🍉
+  🍉
+
+  ❗️ 🏃 from 🔢 moves 🍨🍡♻️🍆 🍇
+    🐕 🌊 from 0 ➖ 9 moves❗️
+    🐕 🌊 from 0 ➖ 7 moves❗️
+    🐕 🌊 from   7 moves❗️
+    🐕 🌊 from   9 moves❗️
+  🍉
+
+  ❗️ 🏯 from 🔢 moves 🍨🍡♻️🍆 🍇
+    🐕 🌊 from 0 ➖ 8 moves❗️
+    🐕 🌊 from 0 ➖ 1 moves❗️
+    🐕 🌊 from   1 moves❗️
+    🐕 🌊 from   8 moves❗️
+  🍉
+
+  ❗️ 👸 from 🔢 moves 🍨🍡♻️🍆 🍇
+    🐕 🏃 from moves❗️
+    🐕 🏯 from moves❗️
+  🍉
+
+  ❗️ 👑 from 🔢 moves 🍨🍡♻️🍆 🍇
+    🍮 offs 🆕 🍨🍡🔢🍆 ❗️
+    offs 🐻 0 ➖ 9❗️ offs 🐻 0 ➖ 8❗️ offs 🐻 0 ➖ 7❗️ offs 🐻 0 ➖ 1❗️
+    offs 🐻   1❗️     offs 🐻   7❗️     offs 🐻   8❗️     offs 🐻   9❗️
+    🔂 off offs 🍇
+      🐕 🦶 from off moves❗️
+    🍉
+
+    💭 Castling
+    🍊 whiteToMove 🍇
+      💭 White kingside (e1=60, f1=61, g1=62, h1=63)
+      🍊 wCK 👐 from 🙌 60 🍇
+        🍊 🐕 📖 61❗️ 🙌 0 👐 🐕 📖 62❗️ 🙌 0 🍇
+          🍊 🚫 🐕 🚨 61 👍❗️ 👐 🚫 🐕 🚨 62 👍❗️ 👐 🚫 🐕 🚨 60 👍❗️ 🍇
+            moves 🐻 🆕 ♻️ 60 62 3 0 6 epTarget wCK wCQ bCK bCQ❗️❗️
+          🍉
+        🍉
+      🍉
+      💭 White queenside (a1=56, b1=57, c1=58, d1=59, e1=60)
+      🍊 wCQ 👐 from 🙌 60 🍇
+        🍊 🐕 📖 57❗️ 🙌 0 👐 🐕 📖 58❗️ 🙌 0 👐 🐕 📖 59❗️ 🙌 0 🍇
+          🍊 🚫 🐕 🚨 59 👍❗️ 👐 🚫 🐕 🚨 58 👍❗️ 👐 🚫 🐕 🚨 60 👍❗️ 🍇
+            moves 🐻 🆕 ♻️ 60 58 4 0 6 epTarget wCK wCQ bCK bCQ❗️❗️
+          🍉
+        🍉
+      🍉
+    🍉 🍋 🍇
+      💭 Black kingside (e8=4, f8=5, g8=6, h8=7)
+      🍊 bCK 👐 from 🙌 4 🍇
+        🍊 🐕 📖 5❗️ 🙌 0 👐 🐕 📖 6❗️ 🙌 0 🍇
+          🍊 🚫 🐕 🚨 5 👎❗️ 👐 🚫 🐕 🚨 6 👎❗️ 👐 🚫 🐕 🚨 4 👎❗️ 🍇
+            moves 🐻 🆕 ♻️ 4 6 3 0 14 epTarget wCK wCQ bCK bCQ❗️❗️
+          🍉
+        🍉
+      🍉
+      💭 Black queenside (a8=0, b8=1, c8=2, d8=3, e8=4)
+      🍊 bCQ 👐 from 🙌 4 🍇
+        🍊 🐕 📖 1❗️ 🙌 0 👐 🐕 📖 2❗️ 🙌 0 👐 🐕 📖 3❗️ 🙌 0 🍇
+          🍊 🚫 🐕 🚨 3 👎❗️ 👐 🚫 🐕 🚨 2 👎❗️ 👐 🚫 🐕 🚨 4 👎❗️ 🍇
+            moves 🐻 🆕 ♻️ 4 2 4 0 14 epTarget wCK wCQ bCK bCQ❗️❗️
+          🍉
+        🍉
+      🍉
+    🍉
+  🍉
+
+  💭 ── Full pseudo-legal move generation ──────────────────────
+  ❗️ 🎲 ➡️ 🍨🍡♻️🍆 🍇
+    🍮 moves 🆕 🍨🍡♻️🍆 ❗️
+    🍮 i 0
+    🔁 i ◀️ 64 🍇
+      🍮 p 🐕 📖 i❗️
+      🍊 p ❎ 0 🍇
+        🍊 whiteToMove 👐 🐕 ⬜ p❗️ 💢 🚫 whiteToMove 👐 🐕 ⬛ p❗️ 🍇
+          🍮 t 🐕 🔬 p❗️
+          🍊 t 🙌 1 🍇 🐕 🐾 i moves❗️ 🍉
+          🍊 t 🙌 2 🍇 🐕 🐎 i moves❗️ 🍉
+          🍊 t 🙌 3 🍇 🐕 🏃 i moves❗️ 🍉
+          🍊 t 🙌 4 🍇 🐕 🏯 i moves❗️ 🍉
+          🍊 t 🙌 5 🍇 🐕 👸 i moves❗️ 🍉
+          🍊 t 🙌 6 🍇 🐕 👑 i moves❗️ 🍉
+        🍉
+      🍉
+      🔀 i i ➕ 1
+    🍉
+    ↩️ moves
+  🍉
+
+  💭 ── Attack detection ────────────────────────────────────────
+  💭 Is square sq attacked by the given colour?
+  ❗️ 🚨 sq 🔢 byWhite 👌 ➡️ 👌 🍇
+    💭 Check knight attacks
+    🍮 offs 🆕 🍨🍡🔢🍆 ❗️
+    offs 🐻  17❗️ offs 🐻  15❗️ offs 🐻  10❗️ offs 🐻   6❗️
+    offs 🐻 0 ➖ 6❗️ offs 🐻 0 ➖ 10❗️ offs 🐻 0 ➖ 15❗️ offs 🐻 0 ➖ 17❗️
+    🔂 off offs 🍇
+      🍮 src sq ➕ off
+      🍊 src ▶️ 0 ➖ 1 👐 src ◀️ 64 🍇
+        🍮 fd 🐕 🔲 🐕 📁 sq❗️ ➖ 🐕 📁 src❗️❗️
+        🍊 fd 🙌 1 💢 fd 🙌 2 🍇
+          🍮 p 🐕 📖 src❗️
+          🍊 🐕 🔬 p❗️ 🙌 2 🍇
+            🍊 byWhite 👐 🐕 ⬜ p❗️ 💢 🚫 byWhite 👐 🐕 ⬛ p❗️ 🍇
+              ↩️ 👍
+            🍉
+          🍉
+        🍉
+      🍉
+    🍉
+
+    💭 Check pawn attacks
+    🍮 pawnDir 8
+    🍊 byWhite 🍇 🔀 pawnDir 0 ➖ 8 🍉   💭 white pawns attack upward
+    🍮 pawnOff1 pawnDir ➖ 1
+    🍮 pawnOff2 pawnDir ➕ 1
+    🍮 pSqFile 🐕 📁 sq❗️
+    🍊 pSqFile ▶️ 0 🍇
+      🍮 src1 sq ➕ pawnOff1
+      🍊 src1 ▶️ 0 ➖ 1 👐 src1 ◀️ 64 🍇
+        🍮 p 🐕 📖 src1❗️
+        🍊 🐕 🔬 p❗️ 🙌 1 🍇
+          🍊 byWhite 👐 🐕 ⬜ p❗️ 💢 🚫 byWhite 👐 🐕 ⬛ p❗️ 🍇
+            ↩️ 👍
+          🍉
+        🍉
+      🍉
+    🍉
+    🍊 pSqFile ◀️ 7 🍇
+      🍮 src2 sq ➕ pawnOff2
+      🍊 src2 ▶️ 0 ➖ 1 👐 src2 ◀️ 64 🍇
+        🍮 p 🐕 📖 src2❗️
+        🍊 🐕 🔬 p❗️ 🙌 1 🍇
+          🍊 byWhite 👐 🐕 ⬜ p❗️ 💢 🚫 byWhite 👐 🐕 ⬛ p❗️ 🍇
+            ↩️ 👍
+          🍉
+        🍉
+      🍉
+    🍉
+
+    💭 Check sliding piece attacks (rook/queen on ranks+files, bishop/queen on diagonals)
+    🍮 rayOffsets 🆕 🍨🍡🔢🍆 ❗️
+    rayOffsets 🐻 0 ➖ 9❗️ rayOffsets 🐻 0 ➖ 8❗️ rayOffsets 🐻 0 ➖ 7❗️
+    rayOffsets 🐻 0 ➖ 1❗️ rayOffsets 🐻   1❗️   rayOffsets 🐻   7❗️
+    rayOffsets 🐻   8❗️   rayOffsets 🐻   9❗️
+    🔂 off rayOffsets 🍇
+      🍮 isDiag 🐕 🔲 off❗️ 🙌 7 💢 🐕 🔲 off❗️ 🙌 9
+      🍮 cur sq
+      🍮 going 👍
+      🔁 going 🍇
+        🍮 nxt cur ➕ off
+        🍊 nxt ◀️ 0 💢 nxt ▶️ 63 🍇
+          🔀 going 👎
+        🍉 🍋 🍇
+          🍮 fd 🐕 🔲 🐕 📁 cur❗️ ➖ 🐕 📁 nxt❗️❗️
+          🍊 fd ▶️ 1 🍇
+            🔀 going 👎
+          🍉 🍋 🍇
+            🍮 p 🐕 📖 nxt❗️
+            🍊 p ❎ 0 🍇
+              🍮 isAttacker 👎
+              🍮 pt 🐕 🔬 p❗️
+              🍊 isDiag 🍇
+                🍊 pt 🙌 3 💢 pt 🙌 5 🍇 🔀 isAttacker 👍 🍉
+              🍉 🍋 🍇
+                🍊 pt 🙌 4 💢 pt 🙌 5 🍇 🔀 isAttacker 👍 🍉
+              🍉
+              🍊 isAttacker 🍇
+                🍊 byWhite 👐 🐕 ⬜ p❗️ 💢 🚫 byWhite 👐 🐕 ⬛ p❗️ 🍇
+                  ↩️ 👍
+                🍉
+              🍉
+              🔀 going 👎
+            🍉 🍋 🍇
+              🔀 cur nxt
+            🍉
+          🍉
+        🍉
+      🍉
+    🍉
+
+    💭 Check king adjacency
+    🍮 kOffs 🆕 🍨🍡🔢🍆 ❗️
+    kOffs 🐻 0 ➖ 9❗️ kOffs 🐻 0 ➖ 8❗️ kOffs 🐻 0 ➖ 7❗️ kOffs 🐻 0 ➖ 1❗️
+    kOffs 🐻   1❗️   kOffs 🐻   7❗️   kOffs 🐻   8❗️   kOffs 🐻   9❗️
+    🔂 off kOffs 🍇
+      🍮 src sq ➕ off
+      🍊 src ▶️ 0 ➖ 1 👐 src ◀️ 64 🍇
+        🍮 fd 🐕 🔲 🐕 📁 sq❗️ ➖ 🐕 📁 src❗️❗️
+        🍊 fd ◀️ 2 🍇
+          🍮 p 🐕 📖 src❗️
+          🍊 🐕 🔬 p❗️ 🙌 6 🍇
+            🍊 byWhite 👐 🐕 ⬜ p❗️ 💢 🚫 byWhite 👐 🐕 ⬛ p❗️ 🍇
+              ↩️ 👍
+            🍉
+          🍉
+        🍉
+      🍉
+    🍉
+
+    ↩️ 👎
+  🍉
+
+  💭 Is the current player's king in check?
+  ❗️ 👁 ➡️ 👌 🍇
+    💭 Find king
+    🍮 kingCode 6
+    🍊 🚫 whiteToMove 🍇 🔀 kingCode 14 🍉
+    🍮 kSq 0 ➖ 1
+    🍮 i 0
+    🔁 i ◀️ 64 🍇
+      🍊 🐕 📖 i❗️ 🙌 kingCode 🍇 🔀 kSq i 🍉
+      🔀 i i ➕ 1
+    🍉
+    🍊 kSq 🙌 0 ➖ 1 🍇 ↩️ 👎 🍉
+    ↩️ 🐕 🚨 kSq 🚫 whiteToMove❗️
+  🍉
+
+  💭 Legal moves (pseudo-legal filtered by check)
+  ❗️ ⚖️ ➡️ 🍨🍡♻️🍆 🍇
+    🍮 pseudo 🐕 🎲❗️
+    🍮 legal  🆕 🍨🍡♻️🍆 ❗️
+    🔂 m pseudo 🍇
+      🐕 ⚡️ m❗️
+      🍊 🚫 🐕 👁❗️ 🍇
+        legal 🐻 m❗️
+      🍉
+      🐕 ⏪❗️
+    🍉
+    ↩️ legal
+  🍉
+
+  💭 ── Make / Undo ─────────────────────────────────────────────
+  ❗️ ⚡️ m ♻️ 🍇
+    history 🐻 m❗️
+    🍮 from    m 🔴❗️
+    🍮 to      m 🟢❗️
+    🍮 flag    m 🟡❗️
+    🍮 piece   m 🔵❗️
+
+    💭 Move piece
+    🐕 ✏️ to piece❗️
+    🐕 ✏️ from 0❗️
+
+    💭 Handle special flags
+    🍊 flag 🙌 1 🍇
+      💭 Pawn double push – set en-passant target
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🔀 epTarget to ➕ 8      💭 white pushed, EP square is one step back down
+      🍉 🍋 🍇
+        🔀 epTarget to ➖ 8      💭 black pushed, EP square is one step back up
+      🍉
+    🍉 🍋 flag 🙌 2 🍇
+      💭 En passant – remove the captured pawn
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🐕 ✏️ to ➕ 8 0❗️        💭 captured black pawn is behind white's landing
+      🍉 🍋 🍇
+        🐕 ✏️ to ➖ 8 0❗️        💭 captured white pawn is behind black's landing
+      🍉
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 flag 🙌 3 🍇
+      💭 Castle kingside – also move the rook
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🐕 ✏️ 61 4❗️ 🐕 ✏️ 63 0❗️   💭 white: rook h1→f1
+      🍉 🍋 🍇
+        🐕 ✏️ 5 12❗️ 🐕 ✏️ 7 0❗️    💭 black: rook h8→f8
+      🍉
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 flag 🙌 4 🍇
+      💭 Castle queenside – also move the rook
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🐕 ✏️ 59 4❗️ 🐕 ✏️ 56 0❗️   💭 white: rook a1→d1
+      🍉 🍋 🍇
+        🐕 ✏️ 3 12❗️ 🐕 ✏️ 0 0❗️    💭 black: rook a8→d8
+      🍉
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 flag 🙌 5 🍇
+      🐕 ✏️ to 🍊 🐕 ⬜ piece❗️ 🍇 5 🍉 🍋 🍇 13 🍉❗️   💭 promote to queen
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 flag 🙌 6 🍇
+      🐕 ✏️ to 🍊 🐕 ⬜ piece❗️ 🍇 4 🍉 🍋 🍇 12 🍉❗️   💭 promote to rook
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 flag 🙌 7 🍇
+      🐕 ✏️ to 🍊 🐕 ⬜ piece❗️ 🍇 3 🍉 🍋 🍇 11 🍉❗️   💭 promote to bishop
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 flag 🙌 8 🍇
+      🐕 ✏️ to 🍊 🐕 ⬜ piece❗️ 🍇 2 🍉 🍋 🍇 10 🍉❗️   💭 promote to knight
+      🔀 epTarget 0 ➖ 1
+    🍉 🍋 🍇
+      🔀 epTarget 0 ➖ 1
+    🍉
+
+    💭 Update castling rights: king moves → lose both rights; rook moves → lose that side
+    🍮 pt 🐕 🔬 piece❗️
+    🍊 pt 🙌 6 🍇
+      🍊 🐕 ⬜ piece❗️ 🍇 🔀 wCK 👎 🔀 wCQ 👎 🍉 🍋 🍇 🔀 bCK 👎 🔀 bCQ 👎 🍉
+    🍉
+    🍊 pt 🙌 4 🍇
+      🍊 from 🙌 63 🍇 🔀 wCK 👎 🍉
+      🍊 from 🙌 56 🍇 🔀 wCQ 👎 🍉
+      🍊 from 🙌  7 🍇 🔀 bCK 👎 🍉
+      🍊 from 🙌  0 🍇 🔀 bCQ 👎 🍉
+    🍉
+
+    🔀 whiteToMove 🚫 whiteToMove
+  🍉
+
+  ❗️ ⏪ 🍇
+    🍊 history 🐔❗️ 🙌 0 🍇 ↩️ 🍉
+    🍮 idx history 🐔❗️ ➖ 1
+    🍮 m 🍺 history 🐽 idx❗️
+    history 🐨 idx❗️
+
+    🔀 whiteToMove 🚫 whiteToMove
+    🔀 epTarget m 🟣❗️
+    🔀 wCK m 🤍❗️
+    🔀 wCQ m 🖤❗️
+    🔀 bCK m 🤎❗️
+    🔀 bCQ m 💛❗️
+
+    🍮 from  m 🔴❗️
+    🍮 to    m 🟢❗️
+    🍮 flag  m 🟡❗️
+    🍮 piece m 🔵❗️
+    🍮 cap   m 🟠❗️
+
+    💭 Restore moved piece to origin
+    🐕 ✏️ from piece❗️
+    🐕 ✏️ to cap❗️      💭 restore captured piece (0 if none)
+
+    💭 Undo special flags
+    🍊 flag 🙌 2 🍇
+      💭 En passant: restore the captured pawn to its original square
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🐕 ✏️ to ➕ 8 9❗️   💭 restore black pawn
+      🍉 🍋 🍇
+        🐕 ✏️ to ➖ 8 1❗️   💭 restore white pawn
+      🍉
+      🐕 ✏️ to 0❗️           💭 clear EP landing square
+    🍉 🍋 flag 🙌 3 🍇
+      💭 Castle kingside: restore rook
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🐕 ✏️ 63 4❗️ 🐕 ✏️ 61 0❗️
+      🍉 🍋 🍇
+        🐕 ✏️ 7 12❗️ 🐕 ✏️ 5 0❗️
+      🍉
+    🍉 🍋 flag 🙌 4 🍇
+      💭 Castle queenside: restore rook
+      🍊 🐕 ⬜ piece❗️ 🍇
+        🐕 ✏️ 56 4❗️ 🐕 ✏️ 59 0❗️
+      🍉 🍋 🍇
+        🐕 ✏️ 0 12❗️ 🐕 ✏️ 3 0❗️
+      🍉
+    🍉
+  🍉
+
+  💭 ── Evaluation ──────────────────────────────────────────────
+  💭 Returns score from white's perspective (positive = white ahead)
+  ❗️ 📊 ➡️ 🔢 🍇
+    🍮 score 0
+    🍮 i 0
+    🔁 i ◀️ 64 🍇
+      🍮 p 🐕 📖 i❗️
+      🍊 p ❎ 0 🍇
+        🍮 t 🐕 🔬 p❗️
+        🍮 val 0
+        🍊 t 🙌 1 🍇 🔀 val 100 🍉
+        🍊 t 🙌 2 🍇 🔀 val 300 🍉
+        🍊 t 🙌 3 🍇 🔀 val 330 🍉
+        🍊 t 🙌 4 🍇 🔀 val 500 🍉
+        🍊 t 🙌 5 🍇 🔀 val 900 🍉
+        🍊 t 🙌 6 🍇 🔀 val 20000 🍉
+        💭 Positional bonus for pawn and knight
+        🍮 bonus 0
+        🍮 isW 🐕 ⬜ p❗️
+        🍮 idx i
+        🍊 🚫 isW 🍇 🔀 idx 63 ➖ i 🍉
+        🍮 r idx ➗ 8
+        🍮 f idx ➖ r ✖️ 8
+        🍊 t 🙌 1 🍇
+          💭 Pawn: prefer center and advancement
+          🍊 r 🙌 6 🍇 🔀 bonus 5 🍉
+          🍊 r 🙌 5 🍇
+            🍊 f 🙌 3 💢 f 🙌 4 🍇 🔀 bonus 10 🍉
+          🍉
+          🍊 r 🙌 4 🍇
+            🍊 f 🙌 3 💢 f 🙌 4 🍇 🔀 bonus 25 🍉 🍋 🍇 🔀 bonus 5 🍉
+          🍉
+          🍊 r 🙌 3 🍇 🔀 bonus 15 🍉
+          🍊 r 🙌 2 🍇 🔀 bonus 35 🍉
+          🍊 r 🙌 1 🍇 🔀 bonus 50 🍉
+        🍉
+        🍊 t 🙌 2 🍇
+          💭 Knight: prefer center, penalise edges
+          🍊 r 🙌 0 💢 r 🙌 7 💢 f 🙌 0 💢 f 🙌 7 🍇
+            🔀 bonus 0 ➖ 20
+          🍉 🍋 r 🙌 1 💢 r 🙌 6 💢 f 🙌 1 💢 f 🙌 6 🍇
+            🔀 bonus 5
+          🍉 🍋 🍇
+            🔀 bonus 20
+          🍉
+        🍉
+        🍊 isW 🍇
+          🔀 score score ➕ val ➕ bonus
+        🍉 🍋 🍇
+          🔀 score score ➖ val ➖ bonus
+        🍉
+      🍉
+      🔀 i i ➕ 1
+    🍉
+    ↩️ score
+  🍉
+🍉
